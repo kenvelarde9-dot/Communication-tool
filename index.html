@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Innovative Communication Tool</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f4f6; margin: 0; }
+    .app { max-width: 600px; margin: 2rem auto; background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .messages { max-height: 350px; overflow-y: auto; padding: 1rem; }
+    .message { padding: 8px 12px; margin: 6px 0; border-radius: 8px; word-wrap: break-word; }
+    .me { background: #e0e7ff; text-align: right; }
+    .other { background: #f1f5f9; }
+    .controls { display: flex; gap: 6px; padding: 1rem; border-top: 1px solid #ddd; flex-wrap: wrap; }
+    textarea { flex: 1; resize: none; padding: 8px; border-radius: 6px; border: 1px solid #ccc; }
+    button, select { padding: 8px 12px; border: none; border-radius: 6px; background: #4f46e5; color: white; cursor: pointer; }
+    button:hover, select:hover { background: #4338ca; }
+    select { background: #6366f1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="messages" id="messages"></div>
+    <div class="controls">
+      <textarea id="input" placeholder="Type a message..."></textarea>
+      <button onclick="sendMessage()">Send</button>
+      <button onclick="toggleRecording()">🎤 Record</button>
+      <select id="langSelect">
+        <option value="es">Spanish</option>
+        <option value="fr">French</option>
+        <option value="ja">Japanese</option>
+        <option value="tl">Filipino</option>
+        <option value="de">German</option>
+      </select>
+      <button onclick="translateLast()">🌍 Translate</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesDiv = document.getElementById("messages");
+    const input = document.getElementById("input");
+    const langSelect = document.getElementById("langSelect");
+
+    // ===== Chat send =====
+    function sendMessage() {
+      const text = input.value.trim();
+      if (!text) return;
+      addMessage(text, "me");
+      input.value = "";
+    }
+
+    function addMessage(text, sender, isAudio=false) {
+      const msg = document.createElement("div");
+      msg.className = "message " + sender;
+
+      if (isAudio) {
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.src = text;
+        msg.appendChild(audio);
+      } else {
+        msg.textContent = text;
+      }
+
+      messagesDiv.appendChild(msg);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    // ===== Voice Recording =====
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    async function toggleRecording() {
+      if (!isRecording) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const url = URL.createObjectURL(blob);
+          addMessage(url, "me", true);
+          audioChunks = [];
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        alert("🎤 Recording started...");
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        alert("✅ Recording stopped!");
+      }
+    }
+
+    // ===== Translator =====
+    async function translateLast() {
+      const all = messagesDiv.querySelectorAll(".message.me");
+      if (!all.length) return alert("No message to translate!");
+
+      const last = all[all.length - 1];
+      const text = last.textContent;
+      const targetLang = langSelect.value;
+
+      const response = await fetch(
+        `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${targetLang}`
+      );
+      const data = await response.json();
+      const translated = data.responseData.translatedText;
+
+      addMessage(`(Translated to ${targetLang}: ${translated})`, "other");
+    }
+  </script>
+</body>
+</html>
